@@ -7,9 +7,9 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis portable --x64 --arm64",
-    "dist:mac": "electron-builder --mac dmg zip --x64 --arm64",
-    "dist:linux": "electron-builder --linux AppImage --x64"
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
   },
   "build": {
     "appId": "app.opencircle.desktop",
@@ -91,7 +91,7 @@
         }
       ],
       "category": "Network",
-      "artifactName": "OpenCircle-Linux-${arch}.${ext}"
+      "artifactName": "OpenCircle-Linux-x64.${ext}"
     }
   },
   "devDependencies": {
