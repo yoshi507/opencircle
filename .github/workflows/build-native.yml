@@ -1,10 +1,22 @@
 name: Build native installers
 
+# Builds unsigned installers for every platform and, on a v* tag,
+# publishes them as a GitHub Release. The download page links straight to
+# https://github.com/yoshi507/opencircle/releases/latest/download/<asset>
+# so asset names here must stay in sync with src/components/download-client.tsx.
+#
+# Signing: no Apple Developer ID / Windows code-signing certificate is
+# available, so builds are unsigned. macOS users right-click → Open (or
+# clear quarantine), Windows users click More info → Run anyway. See README.
+
 on:
   workflow_dispatch:
   push:
     tags:
       - "v*"
+
+permissions:
+  contents: read
 
 env:
   CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -21,15 +33,18 @@ jobs:
         with:
           node-version: "22"
       - run: npm install
-      - run: npm run dist:win
+      - name: Build Windows installers (x64 + arm64, unsigned)
+        run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installers
           path: desktop/dist/*.exe
-          if-no-files-found: warn
+          if-no-files-found: error
 
   macos:
-    runs-on: macos-13
+    # macos-13 (Intel) runners were retired; macos-15 is Apple Silicon and
+    # electron-builder cross-builds the x64 app from there.
+    runs-on: macos-15
     defaults:
       run:
         working-directory: desktop
@@ -39,16 +54,36 @@ jobs:
         with:
           node-version: "22"
       - run: npm install
-      - name: Build mac zip (unsigned)
+      - name: Build macOS dmg + zip (arm64 + x64, unsigned)
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: |
-          npx electron-builder --mac zip --x64 --publish never
+        run: npm run dist:mac
       - uses: actions/upload-artifact@v4
         with:
           name: macos-installers
-          path: desktop/dist/*
-          if-no-files-found: warn
+          path: |
+            desktop/dist/*.dmg
+            desktop/dist/*.zip
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - name: Build Linux AppImage (x64)
+        run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-installers
+          path: desktop/dist/*.AppImage
+          if-no-files-found: error
 
   android:
     runs-on: ubuntu-latest
@@ -63,32 +98,29 @@ jobs:
           java-version: "17"
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-      - name: Build APK
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      - name: Build APK (debug-signed, installable)
         working-directory: mobile
         run: |
           set -e
           npm install
-          npx cap add android || true
-          npx cap sync android || true
-          if [ ! -d android ]; then
-            echo "Capacitor android folder missing — creating minimal wrapper"
-            mkdir -p android/app/src/main
-            echo "SKIP" > android-skip.txt
-            exit 0
-          fi
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
           cd android
-          chmod +x gradlew || true
-          ./gradlew assembleDebug --stacktrace || ./gradlew assembleDebug
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/OpenCircle-Android.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: |
-            mobile/android/app/build/outputs/apk/**/*.apk
-            mobile/android-skip.txt
-          if-no-files-found: warn
+          path: OpenCircle-Android.apk
+          if-no-files-found: error
 
   ios:
-    runs-on: macos-13
+    runs-on: macos-15
     defaults:
       run:
         working-directory: mobile
@@ -98,14 +130,76 @@ jobs:
         with:
           node-version: "22"
       - run: npm install
-      - run: |
-          npx cap add ios || true
-          npx cap sync ios || true
-          mkdir -p Payload/OpenCircle.app
-          echo "Sign in Xcode with your Apple Team to install on device" > Payload/README.txt
-          zip -r OpenCircle-unsigned.ipa Payload
+      - name: Build unsigned IPA
+        run: |
+          set -e
+          if [ ! -d ios ]; then npx cap add ios; fi
+          npx cap sync ios
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+          APP_PATH=$(find build -name "App.app" -type d | head -n 1)
+          test -n "$APP_PATH"
+          rm -rf Payload OpenCircle-iOS-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/OpenCircle.app
+          zip -r OpenCircle-iOS-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
-          path: mobile/OpenCircle-unsigned.ipa
-          if-no-files-found: warn
+          path: mobile/OpenCircle-iOS-unsigned.ipa
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos, linux, android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish GitHub Release with installer assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -e
+          ls -la artifacts
+          cd artifacts
+          sha256sum * > SHA256SUMS.txt
+          cd ..
+          cat > release-notes.md <<'EOF'
+          Unsigned installers (no Apple Developer ID / Windows code-signing
+          certificate yet):
+
+          - **macOS** (arm64 = Apple Silicon, x64 = Intel): open the .dmg,
+            drag OpenCircle to Applications, then right-click the app →
+            Open the first time (Gatekeeper). If macOS still refuses:
+            `xattr -dr com.apple.quarantine /Applications/OpenCircle.app`
+          - **Windows** (x64 / arm64): run the setup .exe; SmartScreen will
+            warn about an unknown publisher — More info → Run anyway. A
+            portable .exe is also provided.
+          - **Linux**: `chmod +x OpenCircle-Linux-x64.AppImage` and run it.
+          - **Android**: debug-signed APK, install via Files/ADB (allow
+            installs from your browser/files app).
+          - **iOS**: unsigned IPA — sideload with AltStore/Sideloadly or
+            sign in Xcode with your own Apple ID; it cannot be installed
+            as-is.
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" artifacts/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "OpenCircle $TAG" \
+              --notes-file release-notes.md
+          fi

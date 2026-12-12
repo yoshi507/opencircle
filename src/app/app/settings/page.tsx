@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Loader2 } from "lucide-react";
+import { PushSettings } from "@/components/push-settings";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -112,6 +113,8 @@ export default function SettingsPage() {
               Save profile
             </button>
           </form>
+
+          <PushSettings />
 
           <div className="p-4 rounded-xl border border-border bg-card">
             <h3 className="font-medium mb-2">Sign out</h3>

@@ -32,6 +32,10 @@ Use short names (one underscore) so mobile Vercel UI works:
 | `LK_KEY` | LiveKit API key |
 | `LK_SECRET` | LiveKit API secret |
 | `AI_KEY` | Optional OpenAI key for better channel summaries |
+| `VAPID_PUBLIC` | Web push public key (see Push notifications below) |
+| `VAPID_PRIVATE` | Web push private key — server secret, never commit |
+| `VAPID_SUBJECT` | `mailto:you@example.com` contact for push services |
+| `SB_SERVICE` | Supabase service-role key — server secret, used to send push |
 
 ## SQL migrations
 
@@ -45,6 +49,8 @@ Run in order in the Supabase SQL editor:
 6. `007_discovery_rls.sql`
 7. `008_threads_search.sql` (or just `parent_id` on messages)
 8. `009_webhooks.sql`
+9. `010_bots.sql` … `014_dm_messages_realtime.sql`
+10. `015_push_subscriptions.sql` (web push)
 
 ## Security (launch checklist)
 
@@ -57,3 +63,34 @@ Run in order in the Supabase SQL editor:
 ## License
 
 Built for real communities. Ship fewer features that work.
+
+## Push notifications
+
+Web push (DMs + @mentions) works once configured; without keys the app
+runs normally and Settings → Push notifications honestly reports
+"not configured". One-time setup:
+
+1. Generate a VAPID key pair locally: `npm install && npm run vapid`
+2. In Vercel → Project → Settings → Environment Variables (Production +
+   Preview) add `VAPID_PUBLIC`, `VAPID_PRIVATE`, `VAPID_SUBJECT`
+   (`mailto:you@example.com`) from step 1, plus `SB_SERVICE` = the
+   Supabase **service-role** key (Supabase dashboard → Project Settings →
+   API). Redeploy.
+3. Run `supabase/migrations/015_push_subscriptions.sql` in the Supabase
+   SQL editor.
+4. Open the app → Settings → Push notifications → Enable, then Send test.
+
+Notes: iPhone/iPad need the PWA added to the Home Screen (iOS 16.4+).
+Regenerating VAPID keys invalidates every existing subscription — only
+generate once. The private key and `SB_SERVICE` are secrets: Vercel env
+vars only, never in git or chat.
+
+## Downloads
+
+Native installers live on the
+[GitHub Releases page](https://github.com/yoshi507/opencircle/releases/latest)
+(and the in-app `/download` page links straight to them): Windows x64 +
+ARM64, macOS Apple Silicon + Intel, Linux AppImage, Android APK, unsigned
+iOS IPA. Builds are unsigned — macOS: right-click → Open (Gatekeeper);
+Windows: More info → Run anyway (SmartScreen). Pushing a `v*` tag builds
+every platform in CI and publishes the release with checksums.

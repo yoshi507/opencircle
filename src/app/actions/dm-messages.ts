@@ -1,6 +1,8 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { after } from "next/server";
+import { sendPushToUsers } from "@/lib/push-server";
 
 export async function getDMChannelMessages(conversationId: string) {
   const supabase = await createClient();
@@ -99,6 +101,34 @@ export async function sendDMMessage(conversationId: string, content: string) {
     }
     return { error: error.message };
   }
+
+  // Notify the other participants (no-op until VAPID + SB_SERVICE are set).
+  after(async () => {
+    try {
+      const { data: participants } = await supabase
+        .from("dm_participants")
+        .select("user_id")
+        .eq("conversation_id", conversationId)
+        .neq("user_id", user.id);
+      const { data: author } = await supabase
+        .from("profiles")
+        .select("display_name, username")
+        .eq("id", user.id)
+        .single();
+      const name = author?.display_name || author?.username || "Someone";
+      await sendPushToUsers(
+        (participants || []).map((row: { user_id: string }) => row.user_id),
+        {
+          title: name,
+          body: trimmed,
+          url: `/app/dms/${conversationId}`,
+          tag: `dm-${conversationId}`,
+        }
+      );
+    } catch (e) {
+      console.error("push dm", e);
+    }
+  });
 
   return { message, channelId: conversationId };
 }

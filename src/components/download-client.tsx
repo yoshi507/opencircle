@@ -8,6 +8,7 @@ import {
   Smartphone,
   Loader2,
   ExternalLink,
+  Terminal,
 } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
@@ -15,52 +16,65 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-const RELEASES =
-  "https://github.com/yoshi507/opencircle/actions/workflows/build-native.yml";
-const ARTIFACTS_HINT =
-  "https://github.com/yoshi507/opencircle/actions";
+// Real installer assets from the latest GitHub Release. Asset names are
+// produced by .github/workflows/build-native.yml — keep them in sync.
+const RELEASE_BASE =
+  "https://github.com/yoshi507/opencircle/releases/latest/download";
+const RELEASES_PAGE = "https://github.com/yoshi507/opencircle/releases";
 
 const platforms = [
   {
     id: "windows",
     name: "Windows",
-    ext: ".exe",
-    blurb: "NSIS installer + portable OpenCircle.exe (Electron).",
     icon: Monitor,
-    // Local fallback until CI artifact is published
-    href: "/downloads/OpenCircle-Windows.bat",
-    filename: "OpenCircle-Windows-fallback.bat",
-    primary: "Build produces OpenCircle-*-Windows.exe",
+    blurb: "Installer (.exe) for Windows 10/11.",
+    downloads: [
+      { label: "Download for x64", href: `${RELEASE_BASE}/OpenCircle-Windows-x64-setup.exe` },
+      { label: "Download for ARM64", href: `${RELEASE_BASE}/OpenCircle-Windows-arm64-setup.exe` },
+      { label: "Portable x64", href: `${RELEASE_BASE}/OpenCircle-Windows-x64-portable.exe` },
+    ],
+    note: "Unsigned: SmartScreen may warn about an unknown publisher — click “More info” → “Run anyway”.",
   },
   {
     id: "mac",
     name: "macOS",
-    ext: ".pkg",
-    blurb: "macOS package installer for /Applications.",
     icon: Apple,
-    href: "/downloads/OpenCircle-Mac.command",
-    filename: "OpenCircle-Mac-fallback.command",
-    primary: "Build produces OpenCircle-*-macOS.pkg",
+    blurb: "Disk image (.dmg). Apple Silicon = M1/M2/M3/M4, Intel = older Macs.",
+    downloads: [
+      { label: "Download for Apple Silicon", href: `${RELEASE_BASE}/OpenCircle-macOS-arm64.dmg` },
+      { label: "Download for Intel", href: `${RELEASE_BASE}/OpenCircle-macOS-x64.dmg` },
+    ],
+    note: "Unsigned: after dragging to Applications, right-click OpenCircle → Open the first time (Gatekeeper).",
+  },
+  {
+    id: "linux",
+    name: "Linux",
+    icon: Terminal,
+    blurb: "AppImage for x64 Linux — no install needed.",
+    downloads: [
+      { label: "Download AppImage", href: `${RELEASE_BASE}/OpenCircle-Linux-x64.AppImage` },
+    ],
+    note: "Run: chmod +x OpenCircle-Linux-x64.AppImage, then launch it.",
   },
   {
     id: "android",
     name: "Android",
-    ext: ".apk",
-    blurb: "Release APK — install via Files or ADB.",
     icon: Smartphone,
-    href: "/downloads/OpenCircle-Android.txt",
-    filename: "OpenCircle-Android-guide.txt",
-    primary: "Build produces app-release.apk",
+    blurb: "APK — install via Files or ADB.",
+    downloads: [
+      { label: "Download APK", href: `${RELEASE_BASE}/OpenCircle-Android.apk` },
+    ],
+    note: "Debug-signed: allow installs from your browser/files app when Android asks.",
   },
   {
     id: "ios",
     name: "iOS",
-    ext: ".ipa",
-    blurb: "IPA archive. Must be signed with your Apple Developer cert to install.",
     icon: Apple,
-    href: "/downloads/OpenCircle-iOS.txt",
-    filename: "OpenCircle-iOS-guide.txt",
-    primary: "Build produces OpenCircle-unsigned.ipa",
+    blurb: "Unsigned IPA for sideloading (AltStore / Sideloadly / Xcode).",
+    downloads: [
+      { label: "Download unsigned IPA", href: `${RELEASE_BASE}/OpenCircle-iOS-unsigned.ipa` },
+    ],
+    note: "Cannot install as-is: Apple requires signing with your own Apple ID. The web app (Add to Home Screen) works without sideloading.",
   },
 ];
 
@@ -100,41 +114,22 @@ export function DownloadClient() {
   return (
     <div className="space-y-8">
       <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
-        <h2 className="font-semibold text-lg">Native installers (.exe · .pkg · .apk · .ipa)</h2>
+        <h2 className="font-semibold text-lg">Native installers</h2>
         <p className="text-sm text-muted-foreground">
-          Real packages are built by GitHub Actions (Windows Electron .exe,
-          macOS .pkg, Android .apk, iOS .ipa). Run the workflow, then download
-          the artifacts.
+          Direct downloads from the latest GitHub Release — Windows, macOS
+          (Apple Silicon + Intel), Linux, Android and iOS. Builds are
+          unsigned (no paid Apple/Microsoft certificates yet), so your OS
+          will show a first-run warning; each card explains the click-through.
         </p>
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={RELEASES}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
-          >
-            <ExternalLink className="w-4 h-4" />
-            Run native build workflow
-          </a>
-          <a
-            href={ARTIFACTS_HINT}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-accent"
-          >
-            Open Actions / artifacts
-          </a>
-        </div>
-        <ol className="text-xs text-muted-foreground list-decimal pl-5 space-y-1">
-          <li>Open the workflow → Run workflow</li>
-          <li>Wait for Windows / macOS / Android / iOS jobs</li>
-          <li>Download artifacts: windows-installers, macos-installers, android-apk, ios-ipa</li>
-        </ol>
-        <p className="text-xs text-amber-400/90">
-          Note: .ipa is unsigned. Installing on a device requires your Apple
-          Developer certificate (Xcode or AltStore / Sideloadly). Google Play /
-          App Store listing is separate.
-        </p>
+        <a
+          href={RELEASES_PAGE}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border text-sm font-semibold hover:bg-accent"
+        >
+          <ExternalLink className="w-4 h-4" />
+          All releases + checksums
+        </a>
       </div>
 
       {(deferred || installed) && (
@@ -144,7 +139,7 @@ export function DownloadClient() {
               {installed ? "Web app installed" : "Quick install (PWA)"}
             </p>
             <p className="text-sm text-muted-foreground">
-              Instant full-screen install while native packages build.
+              Instant full-screen install, no download needed.
             </p>
           </div>
           {!installed && deferred && (
@@ -177,32 +172,27 @@ export function DownloadClient() {
                   <Icon className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2 className="font-bold text-lg">
-                    {p.name}{" "}
-                    <span className="text-primary text-sm font-mono">
-                      {p.ext}
-                    </span>
-                  </h2>
+                  <h2 className="font-bold text-lg">{p.name}</h2>
                   <p className="text-sm text-muted-foreground">{p.blurb}</p>
                 </div>
               </div>
-              <p className="text-xs text-muted-foreground">{p.primary}</p>
-              <a
-                href={ARTIFACTS_HINT}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-secondary hover:bg-accent text-sm font-semibold"
-              >
-                <Download className="w-4 h-4" />
-                Get {p.ext} from Actions
-              </a>
-              <a
-                href={p.href}
-                download={p.filename}
-                className="text-center text-xs text-muted-foreground hover:text-foreground"
-              >
-                Temporary helper download
-              </a>
+              <div className="flex flex-col gap-2 mt-auto">
+                {p.downloads.map((d, i) => (
+                  <a
+                    key={d.href}
+                    href={d.href}
+                    className={
+                      i === 0
+                        ? "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold"
+                        : "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-secondary hover:bg-accent text-sm font-semibold"
+                    }
+                  >
+                    <Download className="w-4 h-4" />
+                    {d.label}
+                  </a>
+                ))}
+              </div>
+              <p className="text-xs text-amber-400/90">{p.note}</p>
             </div>
           );
         })}

@@ -2,6 +2,9 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { tryBuiltinBotReply } from "@/app/actions/bots";
+import { after } from "next/server";
+import { sendPushToUsers } from "@/lib/push-server";
+import { extractMentions } from "@/lib/push-utils";
 
 export async function getMessages(channelId: string, limit = 50) {
   const supabase = await createClient();
@@ -140,6 +143,48 @@ export async function sendMessage(channelId: string, content: string) {
     } catch (e) {
       console.error("bot", e);
     }
+  }
+
+  // Push-notify @mentioned members (no-op until VAPID + SB_SERVICE set).
+  const mentions = extractMentions(trimmed).filter(
+    (name) => name !== "everyone" && name !== "here"
+  );
+  if (mentions.length) {
+    after(async () => {
+      try {
+        const { data: mentioned } = await supabase
+          .from("profiles")
+          .select("id, username")
+          .or(mentions.map((name) => `username.ilike.${name}`).join(","));
+        const ids = (mentioned || [])
+          .map((row: { id: string }) => row.id)
+          .filter((id: string) => id !== user.id);
+        if (!ids.length) return;
+        const { data: members } = await supabase
+          .from("server_members")
+          .select("user_id")
+          .eq("server_id", channel.server_id)
+          .eq("membership_status", "active")
+          .in("user_id", ids);
+        const { data: author } = await supabase
+          .from("profiles")
+          .select("display_name, username")
+          .eq("id", user.id)
+          .single();
+        const name = author?.display_name || author?.username || "Someone";
+        await sendPushToUsers(
+          (members || []).map((row: { user_id: string }) => row.user_id),
+          {
+            title: `${name} mentioned you`,
+            body: trimmed,
+            url: `/app/servers/${channel.server_id}/channels/${channelId}`,
+            tag: `mention-${channelId}`,
+          }
+        );
+      } catch (e) {
+        console.error("push mention", e);
+      }
+    });
   }
 
   void dispatchWebhooks(channel.server_id, "message.created", {
