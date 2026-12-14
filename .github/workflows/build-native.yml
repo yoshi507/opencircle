@@ -35,7 +35,7 @@ jobs:
       - run: npm install
       - name: Build Windows installers (x64 + arm64, unsigned)
         run: npm run dist:win
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-installers
           path: desktop/dist/*.exe
@@ -58,7 +58,7 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
         run: npm run dist:mac
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-installers
           path: |
@@ -79,7 +79,7 @@ jobs:
       - run: npm install
       - name: Build Linux AppImage (x64)
         run: npm run dist:linux
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-installers
           path: desktop/dist/*.AppImage
@@ -117,7 +117,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/OpenCircle-Android.apk"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-apk
           path: OpenCircle-Android.apk
@@ -154,7 +154,7 @@ jobs:
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/OpenCircle.app
           zip -r OpenCircle-iOS-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ios-ipa
           path: mobile/OpenCircle-iOS-unsigned.ipa
