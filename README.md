@@ -90,7 +90,8 @@ vars only, never in git or chat.
 Native installers live on the
 [GitHub Releases page](https://github.com/yoshi507/opencircle/releases/latest)
 (and the in-app `/download` page links straight to them): Windows x64 +
-ARM64, macOS Apple Silicon + Intel, Linux AppImage, Android APK, unsigned
+ARM64, macOS Apple Silicon + Intel, Linux x64 + arm64 AppImage/.deb/.tar.gz
+(arm64 for 64-bit Raspberry Pi OS, candidate — Pi test pending), Android APK, unsigned
 iOS IPA. Builds are unsigned — macOS: right-click → Open (Gatekeeper);
 Windows: More info → Run anyway (SmartScreen). Pushing a `v*` tag builds
 every platform in CI and publishes the release with checksums.

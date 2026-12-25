@@ -1,6 +1,6 @@
 {
   "name": "opencircle-desktop",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "OpenCircle native desktop client",
   "main": "main.js",
   "author": "OpenCircle",
@@ -9,7 +9,8 @@
     "start": "electron .",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux"
+    "dist:linux": "electron-builder --linux --x64",
+    "dist:linux-arm64": "electron-builder --linux --arm64"
   },
   "build": {
     "appId": "app.opencircle.desktop",
@@ -86,12 +87,27 @@
         {
           "target": "AppImage",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64",
+            "arm64"
           ]
         }
       ],
       "category": "Network",
-      "artifactName": "OpenCircle-Linux-x64.${ext}"
+      "artifactName": "OpenCircle-Linux-${arch}.${ext}"
     }
   },
   "devDependencies": {

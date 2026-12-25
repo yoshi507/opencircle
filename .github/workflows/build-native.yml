@@ -77,12 +77,48 @@ jobs:
         with:
           node-version: "22"
       - run: npm install
-      - name: Build Linux AppImage (x64)
+      - name: Build Linux AppImage/deb/tar.gz (x64)
         run: npm run dist:linux
+      - name: Verify Linux package architecture
+        run: |
+          ls -lh dist/
+          for f in dist/*.deb; do echo "$f: $(dpkg-deb -f "$f" Architecture)"; done
+          file dist/*.AppImage
       - uses: actions/upload-artifact@v7
         with:
           name: linux-installers
-          path: desktop/dist/*.AppImage
+          path: |
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+            desktop/dist/*.tar.gz
+          if-no-files-found: error
+
+  linux-arm64:
+    # Native arm64 runner (64-bit Raspberry Pi OS target).
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm install
+      - name: Build Linux AppImage/deb/tar.gz (arm64)
+        run: npm run dist:linux-arm64
+      - name: Verify Linux package architecture
+        run: |
+          ls -lh dist/
+          for f in dist/*.deb; do echo "$f: $(dpkg-deb -f "$f" Architecture)"; done
+          file dist/*.AppImage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64-installers
+          path: |
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+            desktop/dist/*.tar.gz
           if-no-files-found: error
 
   android:
@@ -162,7 +198,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, macos, linux, android, ios]
+    needs: [windows, macos, linux, linux-arm64, android, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -192,7 +228,8 @@ jobs:
           - **Windows** (x64 / arm64): run the setup .exe; SmartScreen will
             warn about an unknown publisher — More info → Run anyway. A
             portable .exe is also provided.
-          - **Linux**: `chmod +x OpenCircle-Linux-x64.AppImage` and run it.
+          - **Linux x64**: `chmod +x OpenCircle-Linux-x64.AppImage` and run it (.deb/.tar.gz also provided).
+          - **Linux arm64** (64-bit Raspberry Pi OS, candidate — Pi test pending): `chmod +x OpenCircle-Linux-arm64.AppImage` and run it, or install `OpenCircle-Linux-arm64.deb` (.tar.gz also provided).
           - **Android**: debug-signed APK, install via Files/ADB (allow
             installs from your browser/files app).
           - **iOS**: unsigned IPA — sideload with AltStore/Sideloadly or
