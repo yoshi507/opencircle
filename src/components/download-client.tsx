@@ -52,7 +52,7 @@ const platforms = [
     icon: Terminal,
     blurb: "AppImage for x64 and arm64 Linux (arm64 = 64-bit Raspberry Pi OS) — no install needed.",
     downloads: [
-      { label: "Download AppImage (x64)", href: `${RELEASE_BASE}/OpenCircle-Linux-x64.AppImage` },
+      { label: "Download AppImage (x64)", href: `${RELEASE_BASE}/OpenCircle-Linux-x86_64.AppImage` },
       { label: "Download AppImage (arm64 / Raspberry Pi)", href: `${RELEASE_BASE}/OpenCircle-Linux-arm64.AppImage` },
       { label: "Download .deb (arm64)", href: `${RELEASE_BASE}/OpenCircle-Linux-arm64.deb` },
     ],
