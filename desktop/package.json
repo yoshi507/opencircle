@@ -3,7 +3,10 @@
   "version": "1.1.2",
   "description": "OpenCircle native desktop client",
   "main": "main.js",
-  "author": "OpenCircle",
+  "author": {
+    "name": "yoshi507",
+    "email": "yoshi507@users.noreply.github.com"
+  },
   "license": "MIT",
   "scripts": {
     "start": "electron .",
@@ -107,7 +110,8 @@
         }
       ],
       "category": "Network",
-      "artifactName": "OpenCircle-Linux-${arch}.${ext}"
+      "artifactName": "OpenCircle-Linux-${arch}.${ext}",
+      "maintainer": "yoshi507 <yoshi507@users.noreply.github.com>"
     }
   },
   "devDependencies": {
